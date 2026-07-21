@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "611600836814",
+    "project_id": "mi-proyecto-chat-dddc5",
+    "storage_bucket": "mi-proyecto-chat-dddc5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:611600836814:android:294df834ef7880b90e089f",
+        "android_client_info": {
+          "package_name": "com.example.pry_firebase_bddl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAZPctC3gKypd7y7xIWlHILWdXXswcI7IU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
