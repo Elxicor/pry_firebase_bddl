@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'presentation/themes/app_theme.dart';
 import 'presentation/views/chat_view.dart';
 
 void main() async {
@@ -24,8 +25,10 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Gamer Chat Room',
       debugShowCheckedModeBanner: false,
-      home: ChatView(),
+      theme: AppTheme.gamerTheme,
+      home: const ChatView(),
     );
   }
 }
