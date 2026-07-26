@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'presentation/themes/app_theme.dart';
-import 'presentation/views/chat_view.dart';
+import 'presentation/views/home_view.dart';
+import 'presentation/views/login_view.dart';
+import 'presentation/providers/auth_provider.dart';
+import 'data/services/push_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +15,9 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // Inicializar Notificaciones Push
+  await PushNotificationService.initializeApp();
+
   runApp(
     const ProviderScope(
       child: MyApp(),
@@ -19,16 +25,35 @@ void main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authStateProvider);
+
     return MaterialApp(
       title: 'Gamer Chat Room',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.gamerTheme,
-      home: const ChatView(),
+      home: authState.when(
+        data: (user) {
+          if (user != null) {
+            return const HomeView();
+          }
+          return const LoginView();
+        },
+        loading: () => const Scaffold(
+          body: Center(
+            child: CircularProgressIndicator(color: AppTheme.neonCyan),
+          ),
+        ),
+        error: (e, trace) => const Scaffold(
+          body: Center(
+            child: Text('Error al inicializar la aplicación', style: TextStyle(color: Colors.red)),
+          ),
+        ),
+      ),
     );
   }
 }

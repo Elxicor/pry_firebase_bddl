@@ -2,11 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/chat_provider.dart';
+import '../providers/auth_provider.dart';
 import '../themes/app_theme.dart';
 import '../../domain/models/mensaje.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class ChatView extends ConsumerStatefulWidget {
-  const ChatView({super.key});
+  final String chatId;
+  final String title;
+  final String? otherUid;
+  final bool isGlobal;
+
+  const ChatView({
+    super.key,
+    required this.chatId,
+    required this.title,
+    this.otherUid,
+    this.isGlobal = false,
+  });
 
   @override
   ConsumerState<ChatView> createState() => _ChatViewState();
@@ -15,9 +28,6 @@ class ChatView extends ConsumerStatefulWidget {
 class _ChatViewState extends ConsumerState<ChatView> {
   late final TextEditingController _controller;
   final ScrollController _scrollController = ScrollController();
-  
-  // Nombre de usuario por defecto
-  String _usuario = 'Erick';
 
   @override
   void initState() {
@@ -42,15 +52,15 @@ class _ChatViewState extends ConsumerState<ChatView> {
     }
   }
 
-  void _enviar() {
+  void _enviar(String nombreUsuario, String? currentUid) {
     final texto = _controller.text.trim();
 
     if (texto.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text(
+          content: Text(
             '⚠️ Escribe algo antes de transmitir el mensaje',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white),
           ),
           backgroundColor: AppTheme.neonPink,
           behavior: SnackBarBehavior.floating,
@@ -66,9 +76,11 @@ class _ChatViewState extends ConsumerState<ChatView> {
     service.enviarMensaje(
       Mensaje(
         texto: texto,
-        autor: _usuario,
+        autor: nombreUsuario,
         timestamp: DateTime.now().millisecondsSinceEpoch,
       ),
+      chatId: widget.chatId,
+      currentUid: currentUid,
     );
 
     _controller.clear();
@@ -83,110 +95,64 @@ class _ChatViewState extends ConsumerState<ChatView> {
     return '$hora:$minuto';
   }
 
+  String _formatearFecha(int timestamp) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestamp);
+    final now = DateTime.now();
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) return "HOY";
+    final ayer = now.subtract(const Duration(days: 1));
+    if (dt.year == ayer.year && dt.month == ayer.month && dt.day == ayer.day) return "AYER";
+    
+    final meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    return "${dt.day} ${meses[dt.month - 1]} ${dt.year}".toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final mensajesAsync = ref.watch(mensajesProvider);
+    final mensajesAsync = ref.watch(mensajesProvider(widget.chatId));
+    final user = ref.watch(currentUserProvider);
+    final nombreUsuario = user?.displayName ?? user?.email?.split('@')[0] ?? 'Anónimo';
+
+    // Marcar como leído si es un chat privado y sabemos quién es el otro
+    if (user != null && widget.otherUid != null) {
+      ref.read(firebaseServiceProvider).marcarChatComoLeido(user.uid, widget.otherUid!);
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.sports_esports, color: AppTheme.neonCyan, size: 28),
-            SizedBox(width: 10),
-            Text(
-              'GAMER CHAT ROOM',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2.0,
-                color: Colors.white,
-                shadows: [
-                  Shadow(color: AppTheme.neonCyan, blurRadius: 12),
+      appBar: widget.isGlobal
+          ? null
+          : AppBar(
+              title: Row(
+                children: [
+                  const Icon(Icons.sports_esports, color: AppTheme.neonCyan, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.rajdhani(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2.0,
+                        color: Colors.white,
+                        shadows: [
+                          const Shadow(color: AppTheme.neonCyan, blurRadius: 12),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ],
-        ),
         actions: [
-          // Indicador de Servidor Online
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppTheme.cardBg,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppTheme.neonGreen.withValues(alpha: 0.6)),
-              boxShadow: AppTheme.neonGlow(AppTheme.neonGreen, blur: 6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                CircleAvatar(
-                  radius: 4,
-                  backgroundColor: AppTheme.neonGreen,
-                ),
-                SizedBox(width: 6),
-                Text(
-                  'ONLINE',
-                  style: TextStyle(
-                    color: AppTheme.neonGreen,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ],
-            ),
+          IconButton(
+            icon: const Icon(Icons.arrow_back, color: AppTheme.neonCyan),
+            tooltip: 'Volver',
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
           ),
         ],
       ),
       body: Column(
         children: [
-          // Selector rápido de Nickname Gamer
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppTheme.surface,
-            child: Row(
-              children: [
-                const Icon(Icons.account_circle, color: AppTheme.neonPurple, size: 20),
-                const SizedBox(width: 8),
-                const Text(
-                  'Jugador:',
-                  style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: ['Erick', 'Danna', 'Player1', 'Player2'].map((nick) {
-                        final seleccionado = _usuario == nick;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: ChoiceChip(
-                            label: Text(
-                              nick,
-                              style: TextStyle(
-                                color: seleccionado ? Colors.black : Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            selected: seleccionado,
-                            selectedColor: AppTheme.neonCyan,
-                            backgroundColor: AppTheme.cardBg,
-                            onSelected: (val) {
-                              if (val) setState(() => _usuario = nick);
-                            },
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
           // Lista de Mensajes
           Expanded(
             child: mensajesAsync.when(
@@ -195,22 +161,22 @@ class _ChatViewState extends ConsumerState<ChatView> {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.headset_mic, size: 64, color: AppTheme.textSecondary),
-                        SizedBox(height: 12),
+                      children: [
+                        const Icon(Icons.headset_mic, size: 64, color: AppTheme.textSecondary),
+                        const SizedBox(height: 12),
                         Text(
                           'SALA VACÍA',
-                          style: TextStyle(
+                          style: GoogleFonts.rajdhani(
                             color: AppTheme.neonCyan,
-                            fontSize: 18,
+                            fontSize: 22,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.5,
                           ),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
                           'Transmite el primer mensaje del lobby...',
-                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                          style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13),
                         ),
                       ],
                     ),
@@ -219,14 +185,52 @@ class _ChatViewState extends ConsumerState<ChatView> {
 
                 WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
 
+                List<dynamic> items = [];
+                String? ultimaFecha;
+                for (final m in mensajes) {
+                  final fechaStr = _formatearFecha(m.timestamp);
+                  if (fechaStr != ultimaFecha) {
+                    items.add(fechaStr);
+                    ultimaFecha = fechaStr;
+                  }
+                  items.add(m);
+                }
+
                 return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
-                  itemCount: mensajes.length,
+                  itemCount: items.length,
                   itemBuilder: (context, index) {
-                    final mensaje = mensajes[index];
-                    final esMio = mensaje.autor == _usuario;
-                    final colorBorder = esMio ? AppTheme.neonCyan : AppTheme.neonPurple;
+                    final item = items[index];
+
+                    if (item is String) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16.0),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surface.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: AppTheme.textSecondary.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              item,
+                              style: GoogleFonts.orbitron(
+                                color: AppTheme.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    final mensaje = item as Mensaje;
+                    final esMio = mensaje.autor == nombreUsuario;
+                    final colorBorder = esMio ? AppTheme.neonCyan : AppTheme.getColorForUser(mensaje.autor);
 
                     return Align(
                       alignment: esMio ? Alignment.centerRight : Alignment.centerLeft,
@@ -267,7 +271,7 @@ class _ChatViewState extends ConsumerState<ChatView> {
                                     const SizedBox(width: 4),
                                     Text(
                                       mensaje.autor,
-                                      style: TextStyle(
+                                      style: GoogleFonts.inter(
                                         color: colorBorder,
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -279,7 +283,7 @@ class _ChatViewState extends ConsumerState<ChatView> {
                                 const SizedBox(width: 12),
                                 Text(
                                   _formatearHora(mensaje.timestamp),
-                                  style: const TextStyle(
+                                  style: GoogleFonts.inter(
                                     color: AppTheme.textSecondary,
                                     fontSize: 10,
                                   ),
@@ -290,7 +294,7 @@ class _ChatViewState extends ConsumerState<ChatView> {
                             // Texto del Mensaje
                             Text(
                               mensaje.texto,
-                              style: const TextStyle(
+                              style: GoogleFonts.inter(
                                 color: Colors.white,
                                 fontSize: 14.5,
                                 height: 1.3,
@@ -336,12 +340,12 @@ class _ChatViewState extends ConsumerState<ChatView> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                      style: GoogleFonts.inter(color: Colors.white, fontSize: 14.5),
                       decoration: const InputDecoration(
                         hintText: 'Transmitir mensaje al chat...',
                         prefixIcon: Icon(Icons.chat_bubble_outline, color: AppTheme.neonCyan),
                       ),
-                      onSubmitted: (_) => _enviar(),
+                      onSubmitted: (_) => _enviar(nombreUsuario, user?.uid),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -356,7 +360,7 @@ class _ChatViewState extends ConsumerState<ChatView> {
                     ),
                     child: IconButton(
                       icon: const Icon(Icons.send_rounded, color: Colors.black, size: 22),
-                      onPressed: _enviar,
+                      onPressed: () => _enviar(nombreUsuario, user?.uid),
                     ),
                   ),
                 ],

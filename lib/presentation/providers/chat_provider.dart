@@ -5,22 +5,17 @@ import '../../domain/models/mensaje.dart';
 final firebaseServiceProvider =
     Provider<FirebaseService>((ref) => FirebaseService());
 
-final mensajesProvider = StreamProvider<List<Mensaje>>((ref) {
+final mensajesProvider = StreamProvider.family<List<Mensaje>, String>((ref, chatId) {
   final service = ref.watch(firebaseServiceProvider);
+  return service.recibirMensajes(chatId: chatId);
+});
 
-  return service.mensajesRef.onValue.map((event) {
-    final rawData = event.snapshot.value;
+final usuariosProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final firebaseService = ref.read(firebaseServiceProvider);
+  return firebaseService.obtenerUsuarios();
+});
 
-    if (rawData == null) return [];
-
-    if (rawData is Map) {
-      return rawData.values
-          .where((e) => e != null)
-          .map((e) => Mensaje.fromJson(Map<dynamic, dynamic>.from(e as Map)))
-          .toList()
-        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-    }
-
-    return [];
-  });
+final unreadProvider = StreamProvider.family<Map<String, bool>, String>((ref, uid) {
+  final firebaseService = ref.read(firebaseServiceProvider);
+  return firebaseService.obtenerNoLeidos(uid);
 });
