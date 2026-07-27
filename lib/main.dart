@@ -8,6 +8,8 @@ import 'presentation/views/login_view.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'data/services/push_notification_service.dart';
 
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -16,7 +18,7 @@ void main() async {
   );
 
   // Inicializar Notificaciones Push
-  await PushNotificationService.initializeApp();
+  await PushNotificationService.initializeApp(navigatorKey);
 
   runApp(
     const ProviderScope(
@@ -33,6 +35,7 @@ class MyApp extends ConsumerWidget {
     final authState = ref.watch(authStateProvider);
 
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Gamer Chat Room',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.gamerTheme,
